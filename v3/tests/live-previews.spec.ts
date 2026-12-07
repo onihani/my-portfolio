@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { allowsFraming } from '../src/lib/framing-headers'
+
 // Live previews load only on large screens with a mouse
 test.skip(({ isMobile }) => isMobile, 'Phones and tablets always show screenshots')
 
@@ -25,4 +27,21 @@ test('a site that refuses framing shows its screenshot, not a blank frame', asyn
 	await expect(jodi.getByRole('button', { name: 'Interact' })).toHaveCount(0)
 	await expect(jodi.locator('iframe')).toHaveCount(0)
 	await expect(jodi.getByRole('img', { name: 'Jodi Drilling ERP sign-in page' })).toBeVisible()
+})
+
+test('the framing check reads X-Frame-Options and frame-ancestors', () => {
+	const check = (headers: Record<string, string>) => allowsFraming(new Headers(headers))
+	expect(check({})).toBe(true)
+	expect(check({ 'x-frame-options': 'SAMEORIGIN' })).toBe(false)
+	expect(check({ 'x-frame-options': 'DENY' })).toBe(false)
+	expect(check({ 'content-security-policy': "frame-ancestors 'none'" })).toBe(false)
+	expect(check({ 'content-security-policy': "frame-ancestors 'self'" })).toBe(false)
+	expect(check({ 'content-security-policy': 'frame-ancestors *' })).toBe(true)
+	// frame-ancestors overrides X-Frame-Options when both are sent
+	expect(
+		check({
+			'x-frame-options': 'DENY',
+			'content-security-policy': 'frame-ancestors https://nathanielquansah.com',
+		}),
+	).toBe(true)
 })

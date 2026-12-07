@@ -157,6 +157,7 @@ export const projects: Array<Project> = [
 		logo: soccersmLogo,
 		color: '#15804a',
 		textTone: 'light',
+		// Its headers allow framing, but it draws an empty page inside a frame, which no header check can see
 		shots: [{ image: soccersmHome, alt: 'Soccersm predictions page', liveUrl: null }],
 		note: null,
 	},

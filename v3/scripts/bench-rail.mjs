@@ -178,6 +178,7 @@ const runOnce = async (design, run) => {
 	}
 
 	const cdp = await context.newCDPSession(page)
+	await cdp.send('Performance.enable')
 	const { metrics } = await cdp.send('Performance.getMetrics')
 	const pageHeap = metrics.find((metric) => metric.name === 'JSHeapUsedSize')?.value ?? 0
 	const { events, peakFrames } = await page.evaluate(() => window.__bench)
