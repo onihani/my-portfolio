@@ -32,4 +32,4 @@ export const navigation: Array<{ label: string; href: string }> = [
  * The benchmark overrides this with ?live=<strategy>.
  */
 export type LiveStrategy = 'baseline' | 'windowed' | 'facade' | 'paused'
-export const liveStrategy: LiveStrategy = 'baseline'
+export const liveStrategy: LiveStrategy = 'windowed'
