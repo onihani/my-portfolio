@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { ChevronLeftIcon, ChevronRightIcon, LockIcon } from '@/components/icons'
+import { liveStrategy, type LiveStrategy } from '@/content/site'
 import type { ProjectShot } from '@/content/types'
 
 type ShotStripProps = {
@@ -27,13 +28,22 @@ type LiveFrameProps = {
 const LIVE_WIDTH = 1280
 const LIVE_HEIGHT = 800
 
-// Live sites load only on large screens with a mouse, once the card is near the screen
-// and the page itself has finished loading, so they never slow the first paint
+const STRATEGIES: Array<LiveStrategy | 'off'> = ['off', 'baseline', 'windowed', 'facade', 'paused']
+
+// The benchmark picks a strategy with ?live=<strategy>; everyone else gets the one in site.ts
+const readStrategy = (): LiveStrategy | 'off' => {
+	const param = new URLSearchParams(window.location.search).get('live')
+	return STRATEGIES.find((strategy) => strategy === param) ?? liveStrategy
+}
+
+// Live sites load only on large screens with a mouse, once the page itself has finished loading,
+// so they never slow the first paint. When they load and unload depends on the strategy.
 const LiveFrame = ({ url, title, isInteractive }: LiveFrameProps) => {
 	const holderRef = useRef<HTMLDivElement>(null)
 	const [scale, setScale] = useState(0)
 	const [shouldLoad, setShouldLoad] = useState(false)
 	const [isLoaded, setIsLoaded] = useState(false)
+	const [isOnScreen, setIsOnScreen] = useState(true)
 
 	useEffect(() => {
 		const holder = holderRef.current
@@ -42,7 +52,8 @@ const LiveFrame = ({ url, title, isInteractive }: LiveFrameProps) => {
 		const saveData =
 			(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ===
 			true
-		if (!isDesktop || saveData) return
+		const strategy = readStrategy()
+		if (!isDesktop || saveData || strategy === 'off') return
 
 		const resize = new ResizeObserver(([entry]) => {
 			if (entry) setScale(entry.contentRect.width / LIVE_WIDTH)
@@ -51,6 +62,11 @@ const LiveFrame = ({ url, title, isInteractive }: LiveFrameProps) => {
 
 		// Safari has no requestIdleCallback, so it waits a moment instead
 		let timer = 0
+		const cancel = () => {
+			window.removeEventListener('load', startWhenIdle)
+			if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(timer)
+			globalThis.clearTimeout(timer)
+		}
 		const startWhenIdle = () => {
 			const load = () => setShouldLoad(true)
 			if (typeof window.requestIdleCallback === 'function') {
@@ -59,23 +75,56 @@ const LiveFrame = ({ url, title, isInteractive }: LiveFrameProps) => {
 				timer = globalThis.setTimeout(load, 300) as unknown as number
 			}
 		}
+		const startSoon = () => {
+			if (document.readyState === 'complete') startWhenIdle()
+			else window.addEventListener('load', startWhenIdle, { once: true })
+		}
+
+		// The rail clips its cards, so "near" means in view or peeking in from the side
 		const near = new IntersectionObserver(
 			([entry]) => {
-				if (!entry?.isIntersecting) return
-				near.disconnect()
-				if (document.readyState === 'complete') startWhenIdle()
-				else window.addEventListener('load', startWhenIdle, { once: true })
+				if (!entry) return
+				if (strategy === 'paused') setIsOnScreen(entry.isIntersecting)
+				if (strategy === 'windowed' && !entry.isIntersecting) {
+					// Out of the window: drop the site so its process can go; the screenshot shows meanwhile
+					cancel()
+					setShouldLoad(false)
+					setIsLoaded(false)
+					return
+				}
+				if (!entry.isIntersecting) return
+				if (strategy === 'baseline') near.disconnect()
+				startSoon()
 			},
 			{ rootMargin: '400px 0px' },
 		)
-		near.observe(holder)
+
+		// The facade waits until someone rests the pointer on the window or tabs into it.
+		// Cards slide under a still cursor as the page scrolls, so a passing hover must not count.
+		const view = holder.parentElement
+		const figure = holder.closest('figure')
+		let dwell = 0
+		const wake = () => setShouldLoad(true)
+		const hover = () => {
+			dwell = window.setTimeout(wake, 700)
+		}
+		const leave = () => window.clearTimeout(dwell)
+		if (strategy === 'facade') {
+			view?.addEventListener('pointerenter', hover)
+			view?.addEventListener('pointerleave', leave)
+			figure?.addEventListener('focusin', wake)
+		} else {
+			near.observe(holder)
+		}
 
 		return () => {
 			resize.disconnect()
 			near.disconnect()
-			window.removeEventListener('load', startWhenIdle)
-			if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(timer)
-			globalThis.clearTimeout(timer)
+			view?.removeEventListener('pointerenter', hover)
+			view?.removeEventListener('pointerleave', leave)
+			figure?.removeEventListener('focusin', wake)
+			window.clearTimeout(dwell)
+			cancel()
 		}
 	}, [])
 
@@ -106,7 +155,10 @@ const LiveFrame = ({ url, title, isInteractive }: LiveFrameProps) => {
 					className="live-frame"
 					data-loaded={isShown}
 					data-interactive={isInteractive}
-					style={{ '--scale': scale }}
+					style={{
+						'--scale': scale,
+						visibility: isOnScreen || isInteractive ? undefined : 'hidden',
+					}}
 					onLoad={() => window.setTimeout(() => setIsLoaded(true), 700)}
 				/>
 			) : null}
