@@ -122,7 +122,13 @@ export const projects: Array<Project> = [
 		logo: jodiLogo,
 		color: '#e02726',
 		textTone: 'light',
-		shots: [{ image: jodiLogin, alt: 'Jodi Drilling ERP sign-in page', liveUrl: null }],
+		shots: [
+			{
+				image: jodiLogin,
+				alt: 'Jodi Drilling ERP sign-in page',
+				liveUrl: 'https://erp.jodidrilling.com',
+			},
+		],
 		note: 'The system is private to staff, so only the sign-in page is shown.',
 	},
 	{
