@@ -44,3 +44,6 @@ next-env.d.ts
 /playwright-report
 /test-results
 /lighthouse/*.json
+
+# benchmark scratch runs (the committed results are bench/results.csv)
+bench/latest.csv

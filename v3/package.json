@@ -12,6 +12,8 @@
 		"format:check": "prettier --check .",
 		"check:copy": "node scripts/check-copy.mjs",
 		"test:e2e": "playwright test",
+		"bench": "node scripts/bench-rail.mjs",
+		"lighthouse:desktop": "npx -y lighthouse --preset=desktop --output=json --output=html --output-path=./lighthouse/desktop-preview --chrome-flags=--headless=new",
 		"ci": "npm run typecheck && npm run lint && npm run format:check && npm run check:copy && npm run build"
 	},
 	"dependencies": {

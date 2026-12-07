@@ -122,7 +122,13 @@ export const projects: Array<Project> = [
 		logo: jodiLogo,
 		color: '#e02726',
 		textTone: 'light',
-		shots: [{ image: jodiLogin, alt: 'Jodi Drilling ERP sign-in page', liveUrl: null }],
+		shots: [
+			{
+				image: jodiLogin,
+				alt: 'Jodi Drilling ERP sign-in page',
+				liveUrl: 'https://erp.jodidrilling.com',
+			},
+		],
 		note: 'The system is private to staff, so only the sign-in page is shown.',
 	},
 	{
@@ -151,6 +157,7 @@ export const projects: Array<Project> = [
 		logo: soccersmLogo,
 		color: '#15804a',
 		textTone: 'light',
+		// Its headers allow framing, but it draws an empty page inside a frame, which no header check can see
 		shots: [{ image: soccersmHome, alt: 'Soccersm predictions page', liveUrl: null }],
 		note: null,
 	},
